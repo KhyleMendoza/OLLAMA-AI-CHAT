@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chat</title>
+</head>
+<body>
+  <input type="text" id="message" placeholder="Type message" />
+  <button id="sendBtn">Send</button>
+
+  <h3>Thinking</h3>
+  <div id="thinking"></div>
+
+  <h3>Answer</h3>
+  <div id="answer"></div>
+
+  <script>
+    const messageInput = document.getElementById("message");
+    const sendBtn = document.getElementById("sendBtn");
+    const thinkingDiv = document.getElementById("thinking");
+    const answerDiv = document.getElementById("answer");
+
+    sendBtn.addEventListener("click", async () => {
+      const message = messageInput.value.trim();
+      if (!message) return;
+
+      thinkingDiv.textContent = "";
+      answerDiv.textContent = "";
+
+      const res = await fetch("http://localhost:3000/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ message })
+      });
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+
+        const lines = buffer.split("\n");
+        buffer = lines.pop();
+
+        for (const line of lines) {
+          if (!line.trim()) continue;
+
+          const data = JSON.parse(line);
+
+          if (data.type === "thinking") {
+            thinkingDiv.textContent += data.text;
+          } else if (data.type === "answer") {
+            answerDiv.textContent += data.text;
+          }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
